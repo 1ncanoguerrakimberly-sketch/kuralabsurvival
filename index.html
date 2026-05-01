@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>KURA: Lab Survival - Pixel Art Edition</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Nosifer&family=Share+Tech+Mono&display=swap');
+        
+        body, html { margin: 0; padding: 0; background: #000; overflow: hidden; font-family: 'Share Tech Mono', monospace; color: #fff; }
+        canvas { display: block; background: transparent; position: relative; z-index: 10; image-rendering: pixelated; }
+        
+        #game-video-bg { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            z-index: 1; display: none; object-fit: cover; filter: brightness(0.4);
+        }
+
+        .overlay { position: fixed; width: 100%; height: 100%; top: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; z-index: 1000; }
+        
+        .video-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden; z-index: -1; background: #000; }
+        .video-bg video { width: 100%; height: 100%; object-fit: cover; }
+
+        .menu-card {
+            background: rgba(0, 0, 0, 0.95);
+            padding: 30px;
+            border: 2px solid #00ff88;
+            border-radius: 15px;
+            box-shadow: 0 0 30px rgba(0, 255, 136, 0.3);
+            max-width: 90%;
+            z-index: 1100;
+        }
+
+        .selector { display: flex; gap: 30px; margin: 20px 0; justify-content: center; }
+        .char-opt { cursor: pointer; opacity: 0.4; transition: 0.3s; }
+        .char-opt img { 
+            width: 120px; height: 120px; 
+            border-radius: 50%; 
+            object-fit: cover; 
+            border: 5px solid #444; 
+            background: #222;
+            image-rendering: pixelated;
+        }
+        .char-opt.active { opacity: 1; transform: scale(1.1); }
+        .char-opt.active img { border-color: #00ff88; box-shadow: 0 0 20px #00ff88; }
+        
+        .btn-main { padding: 15px 40px; background: #00ff88; border: none; font-family: 'Orbitron'; font-weight: bold; cursor: pointer; transition: 0.2s; color: #000; font-size: 18px; border-radius: 5px; margin-top: 10px; }
+        .btn-main:hover { background: #fff; transform: scale(1.05); }
+
+        #hud { position: fixed; top: 20px; width: 100%; display: none; justify-content: space-around; z-index: 800; font-family: 'Orbitron'; color: #00ff88; text-shadow: 2px 2px #000; pointer-events: none; font-size: 20px; }
+        
+        .lvl-box { margin: 15px 0; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+        .btn-lvl { background: #111; border: 1px solid #00ff88; color: #00ff88; padding: 10px; cursor: pointer; font-size: 12px; border-radius: 4px; font-family: 'Orbitron'; }
+        .btn-lvl.active { background: #00ff88; color: #000; font-weight: bold; }
+
+        #quiz-box { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #000; border: 3px solid #00ff88; padding: 30px; display: none; z-index: 6000; width: 500px; text-align: center; border-radius: 10px;}
+        #t-bar { width: 100%; height: 10px; background: #222; margin-bottom: 20px; }
+        #t-fill { width: 100%; height: 100%; background: #ff003c; transition: width 1s linear;}
+        .ans-btn { width: 100%; padding: 14px; margin: 8px 0; border: 1px solid #00ff88; background: rgba(0,255,136,0.1); color: #fff; cursor: pointer; text-align: left; font-size: 16px; border-radius: 5px;}
+        .ans-btn:hover { background: #00ff88; color: #000; font-weight: bold; }
+        
+        #screamer h1 { font-family: 'Nosifer'; color: red; font-size: 80px; animation: shake 0.1s infinite; }
+        @keyframes shake { 0%{transform:translate(3px,3px)} 50%{transform:translate(-3px,-3px)} }
+    </style>
+</head>
+<body>
+
+<video id="game-video-bg" loop muted playsinline>
+    <source src="https://res.cloudinary.com/dpsze8t82/video/upload/v1777613843/Dise%C3%B1o_sin_t%C3%ADtulo_hzroqz.mp4" type="video/mp4">
+</video>
+
+<!-- PANTALLAS DE NAVEGACIÓN -->
+<div id="pantalla-play" class="overlay" onclick="irAMenu()">
+    <div class="video-bg"><video autoplay muted loop playsinline><source src="https://res.cloudinary.com/dpsze8t82/video/upload/v1777528947/Blue_Grunge_Horror_Channel_Youtube_Intro_Video_ami5si.mp4" type="video/mp4"></video></div>
+    <h2 style="font-family:'Orbitron'; background:rgba(0,0,0,0.7); padding:20px; cursor:pointer;">HAZ CLIC PARA ENTRAR AL LABORATORIO</h2>
+</div>
+
+<div id="pantalla-menu" class="overlay" style="display:none;">
+    <div class="video-bg"><video autoplay muted loop playsinline><source src="https://res.cloudinary.com/dpsze8t82/video/upload/v1777581483/video2_bwqdow.mp4" type="video/mp4"></video></div>
+    <div class="menu-card">
+        <h2 style="color:#00ff88; font-family:'Orbitron'; margin:0;">SELECCIÓN DE INVESTIGADOR</h2>
+        <div class="selector">
+            <div class="char-opt active" id="c-fem" onclick="setChar('female')">
+                <img id="img-fem" src="">
+                <p>INGENIERA</p>
+            </div>
+            <div class="char-opt" id="c-male" onclick="setChar('male')">
+                <img id="img-male" src="">
+                <p>INGENIERO</p>
+            </div>
+        </div>
+        <div class="lvl-box">
+            <button class="btn-lvl active" onclick="setLvl(0)">Sostenibilidad</button>
+            <button class="btn-lvl" onclick="setLvl(1)">C. Climático</button>
+            <button class="btn-lvl" onclick="setLvl(2)">Biotecnología</button>
+        </div>
+        <button class="btn-main" onclick="irAInstrucciones()">VINCULAR CREDENCIALES</button>
+    </div>
+</div>
+
+<div id="pantalla-inst" class="overlay" style="display:none; background:#000;">
+    <div class="menu-card" style="border-color: #ff003c;">
+        <h2 style="color:#ff003c; font-family:'Orbitron'">PROTOCOLO DE EMERGENCIA</h2>
+        <p>🏃 SALTAR: Barra Espaciadora o Flecha Arriba.</p>
+        <p>🧪 EXTRACCIÓN: Recolecta 15 matraces biológicos.</p>
+        <p>🧟 EVASIÓN: Esquiva a los infectados o tendrás que responder.</p>
+        <p>⚠️ ADVERTENCIA: La velocidad aumenta cada 500m.</p>
+        <button class="btn-main" onclick="comenzarJuego()" style="background:#ff003c; color:#fff;">INICIAR EXTRACCIÓN</button>
+    </div>
+</div>
+
+<!-- HUD Y JUEGO -->
+<div id="hud">
+    <div id="dist">DIST: 0m</div>
+    <div id="muestras" style="color: #00ffff">MUESTRAS: 0/15</div>
+    <div id="vidas" style="color:#ff003c">🧠🧠🧠</div>
+</div>
+
+<div id="quiz-box">
+    <div id="t-bar"><div id="t-fill"></div></div>
+    <p id="pregunta" style="color:#00ff88; font-weight:bold; font-size:1.2em"></p>
+    <div id="respuestas"></div>
+</div>
+
+<div id="screamer" class="overlay" style="display:none; background:#000; z-index:9999"><h1>INFECTADO</h1></div>
+<div id="victory" class="overlay" style="display:none; background:rgba(0,0,0,0.95)">
+    <h1 style="color:#00ff88; font-family:'Orbitron'">EXTRACCIÓN EXITOSA</h1>
+    <button class="btn-main" onclick="location.reload()">REINTENTAR</button>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+// ==========================================
+// PIXEL ART ANIMADO (2 FOTOGRAMAS POR PERSONAJE)
+// ==========================================
+const paleta = {
+    'T': 'transparent', 'K': '#000000', 'W': '#FFFFFF', 
+    'S': '#FFC8A2', 'H': '#4A2511', 'B': '#1D3557', 
+    'Z': '#55A630', 'P': '#5A189A', 'C': '#00FFFF', 'G': '#333333'
+};
+
+// Fotogramas (Frame 1: Piernas separadas | Frame 2: Piernas juntas)
+const mapaFem1 = [
+    "TTTHHHHTTT", "TTHHSSHHHT", "THHKSKSHHT", "THHSSSSHTT", "TTTSSSSHTH",
+    "TTKWWWWKTT", "TKWWWWWWKT", "TKSWWWWKST", "TTKWWWWKTT", "TTKBBBBKTT",
+    "TTKBBBBKTT", "TTKBTTBKTT", "TTKGTTGKTT"
+];
+const mapaFem2 = [
+    "TTTHHHHTTT", "TTHHSSHHHT", "THHKSKSHHT", "THHSSSSHTT", "TTTSSSSHTH",
+    "TTKWWWWKTT", "TKWWWWWWKT", "TKSWWWWKST", "TTKWWWWKTT", "TTKBBBBKTT",
+    "TTTBBBBTTT", "TTTKBKTTTT", "TTTTGKTTTT"
+];
+
+const mapaMale1 = [
+    "TTTHHHHTTT", "TTHHSSHHTT", "TTKSKSKHTT", "TTSSSSSTTT", "TTTSSSSTTT",
+    "TTKWWWWKTT", "TKWWWWWWKT", "TKSWWWWKST", "TTKWWWWKTT", "TTKBBBBKTT",
+    "TTKBBBBKTT", "TTKBTTBKTT", "TTKGTTGKTT"
+];
+const mapaMale2 = [
+    "TTTHHHHTTT", "TTHHSSHHTT", "TTKSKSKHTT", "TTSSSSSTTT", "TTTSSSSTTT",
+    "TTKWWWWKTT", "TKWWWWWWKT", "TKSWWWWKST", "TTKWWWWKTT", "TTKBBBBKTT",
+    "TTTBBBBTTT", "TTTKBKTTTT", "TTTTGKTTTT"
+];
+
+const mapaZombie1 = [
+    "TTTZZZZTTT", "TTZZZZZZTT", "TTZKZKZKTT", "TTZZZZZHTT", "TTTZZZZTTT",
+    "TTKPPPPKTT", "TKPPPPPPKT", "TKZPPPPZKT", "TTKPPPPKTT", "TTKBBBBKTT",
+    "TTKBBBBKTT", "TTKBTTBKTT", "TTKGTTGKTT"
+];
+const mapaZombie2 = [
+    "TTTZZZZTTT", "TTZZZZZZTT", "TTZKZKZKTT", "TTZZZZZHTT", "TTTZZZZTTT",
+    "TTKPPPPKTT", "TKPPPPPPKT", "TKZPPPPZKT", "TTKPPPPKTT", "TTKBBBBKTT",
+    "TTTBBBBTTT", "TTTKBKTTTT", "TTTTGKTTTT"
+];
+
+const mapaFlask = [
+    "TTTTKKTTTT", "TTTTWWTTTT", "TTTTKKTTTT", "TTTKKKKTTT", "TTKCCCCKTT",
+    "TKCCCCCCKT", "TKCCCCCCKT", "TKKKKKKKKT"
+];
+
+function crearSprite(mapa) {
+    const c = document.createElement('canvas');
+    c.width = 10; c.height = mapa.length;
+    const cx = c.getContext('2d');
+    for(let y=0; y<mapa.length; y++) {
+        for(let x=0; x<10; x++) {
+            if(paleta[mapa[y][x]] !== 'transparent') {
+                cx.fillStyle = paleta[mapa[y][x]];
+                cx.fillRect(x, y, 1, 1);
+            }
+        }
+    }
+    const img = new Image(); img.src = c.toDataURL(); return img;
+}
+
+const spr = {
+    fem1: crearSprite(mapaFem1), fem2: crearSprite(mapaFem2),
+    male1: crearSprite(mapaMale1), male2: crearSprite(mapaMale2),
+    zombie1: crearSprite(mapaZombie1), zombie2: crearSprite(mapaZombie2),
+    flask: crearSprite(mapaFlask)
+};
+
+document.getElementById('img-fem').src = spr.fem1.src;
+document.getElementById('img-male').src = spr.male1.src;
+
+// ==========================================
+// BANCO DE PREGUNTAS (45 PREGUNTAS)
+// ==========================================
+const banco = [
+    // SOSTENIBILIDAD
+    {l:0, q:"¿Qué significan las 3R?", a:["Reducir, Reutilizar, Reciclar", "Rápido, Roto, Recio", "Reír, Rezar"], c:0},
+    {l:0, q:"¿Energía obtenida del sol?", a:["Eólica", "Solar", "Nuclear"], c:1},
+    {l:0, q:"¿Cuál es un material biodegradable?", a:["Plástico", "Cáscara de fruta", "Pila"], c:1},
+    {l:0, q:"¿Qué busca la economía circular?", a:["Usar y tirar", "Mantener productos en uso", "Vender más"], c:1},
+    {l:0, q:"¿Color del contenedor para papel?", a:["Azul", "Amarillo", "Verde"], c:0},
+    {l:0, q:"¿Qué es el compostaje?", a:["Quemar basura", "Descomposición orgánica", "Fundir metal"], c:1},
+    {l:0, q:"¿Recurso natural NO renovable?", a:["Viento", "Petróleo", "Agua"], c:1},
+    {l:0, q:"¿Qué son los ODS?", a:["Objetivos de Desarrollo Sostenible", "Orden de Salida", "Objetos de Sol"], c:0},
+    {l:0, q:"¿Principal causa de deforestación?", a:["Agricultura extensiva", "Lluvia", "Turismo"], c:0},
+    {l:0, q:"¿Qué es la huella de carbono?", a:["Rastro de hollín", "Total de gases invernadero", "Pisar carbón"], c:1},
+    {l:0, q:"¿Mejor forma de ahorrar energía?", a:["Lámparas LED", "Luz encendida", "Mucho aire acondicionado"], c:0},
+    {l:0, q:"¿Material que tarda más en degradarse?", a:["Papel", "Vidrio", "Manzana"], c:1},
+    {l:0, q:"¿Qué es el desarrollo sostenible?", a:["Gastar todo", "Equilibrio social y ecológico", "Solo ganar dinero"], c:1},
+    {l:0, q:"¿Para qué sirve el reciclaje?", a:["Contaminar más", "Ahorrar materias primas", "Perder tiempo"], c:1},
+    {l:0, q:"¿Cómo ahorrar agua en casa?", a:["Duchas cortas", "Manguera abierta", "No bañarse"], c:0},
+    // CAMBIO CLIMÁTICO
+    {l:1, q:"¿Gas invernadero más abundante?", a:["Oxígeno", "CO2", "Argón"], c:1},
+    {l:1, q:"¿Qué sector emite más CO2?", a:["Transporte y Energía", "Artesanía", "Pesca"], c:0},
+    {l:1, q:"¿Qué causa el deshielo ártico?", a:["Muchos barcos", "Aumento de temperatura global", "Peces"], c:1},
+    {l:1, q:"¿Gas liberado por la ganadería?", a:["Helio", "Metano", "Ozono"], c:1},
+    {l:1, q:"¿Acuerdo climático mundial?", a:["Acuerdo de París", "Pacto de Moda", "Tratado de Versalles"], c:0},
+    {l:1, q:"¿Qué es el Albedo?", a:["Reflejo de luz solar", "Un gas", "Tipo de planta"], c:0},
+    {l:1, q:"¿Qué protege de los rayos UV?", a:["Capa de Ozono", "Nubes de humo", "Polvo"], c:0},
+    {l:1, q:"¿Efecto del calor en los corales?", a:["Crecen", "Blanqueamiento", "Cambian a azul"], c:1},
+    {l:1, q:"¿Qué estudia el IPCC?", a:["Estrellas", "Cambio Climático", "Cocina"], c:1},
+    {l:1, q:"¿Consecuencia de la deforestación?", a:["Más oxígeno", "Pérdida de biodiversidad", "Frío"], c:1},
+    {l:1, q:"¿Qué es la lluvia ácida?", a:["Agua con limón", "Contaminación química en nubes", "Nieve"], c:1},
+    {l:1, q:"¿Principal pulmón del mundo?", a:["Selvas y Océanos", "Desiertos", "Ciudades"], c:0},
+    {l:1, q:"¿Qué es el permafrost?", a:["Suelo siempre congelado", "Un helado", "Nieve nueva"], c:0},
+    {l:1, q:"¿Qué es la mitigación climática?", a:["Reducir emisiones", "Ignorar el problema", "Mudarse"], c:0},
+    {l:1, q:"¿Causa humana del calentamiento?", a:["Respirar", "Quema de fósiles", "Caminar"], c:1},
+    // BIOTECNOLOGÍA
+    {l:2, q:"¿Qué es CRISPR?", a:["Cereal", "Herramienta de edición genética", "Virus"], c:1},
+    {l:2, q:"¿Color de la biotecnología médica?", a:["Verde", "Roja", "Azul"], c:1},
+    {l:2, q:"¿Qué es un OGM?", a:["Organismo Modificado Genéticamente", "Objeto Grande", "Oro"], c:0},
+    {l:2, q:"¿Limpieza de derrames con bacterias?", a:["Biorremediación", "Cocción", "Quema"], c:0},
+    {l:2, q:"¿Base nitrogenada del ADN?", a:["Citosina", "Glucosa", "Agua"], c:0},
+    {l:2, q:"¿Biotecnología azul estudia?", a:["Marina", "Bosques", "Médica"], c:0},
+    {l:2, q:"¿Qué es la clonación?", a:["Copia genética", "Hijo", "Dibujo"], c:0},
+    {l:2, q:"¿Principal herramienta bio?", a:["ADN recombinante", "Martillo", "Lupa"], c:0},
+    {l:2, q:"¿Función de las enzimas?", a:["Catalizadores", "Grasas", "Huesos"], c:0},
+    {l:2, q:"¿Qué es la bioética?", a:["Ética en ciencias de la vida", "Venta de plantas", "Deportes"], c:0},
+    {l:2, q:"¿Producción de pan es biotecnología...?", a:["Moderna", "Tradicional", "Espacial"], c:1},
+    {l:2, q:"¿Qué es un biofármaco?", a:["Medicina biológica", "Hierba", "Aspirina"], c:0},
+    {l:2, q:"¿Año del Genoma Humano?", a:["1950", "2003", "2020"], c:1},
+    {l:2, q:"¿Vacunas ARNm?", a:["Instruyen a producir proteína viral", "Matan células", "Son chips"], c:0},
+    {l:2, q:"¿Biotecnología blanca?", a:["Industrial", "Agrícola", "Espacial"], c:0}
+];
+
+// ==========================================
+// LÓGICA DEL JUEGO
+// ==========================================
+const cv = document.getElementById('gameCanvas');
+const ctx = cv.getContext('2d');
+const gameVid = document.getElementById('game-video-bg');
+
+let charType = 'female';
+let gameActive = false, state = 'SPLASH', hp = 3, lvl = 0, solved = 0, dist = 0, fr = 0;
+let py = 0, pdy = 0, speed = 8, enemies = [], items = [], pool = [], timer;
+
+function irAMenu() { 
+    state = 'MENU';
+    document.getElementById('pantalla-play').style.display='none'; 
+    document.getElementById('pantalla-menu').style.display='flex'; 
+}
+
+function setChar(t) { 
+    charType = t; 
+    document.querySelectorAll('.char-opt').forEach(o=>o.classList.toggle('active', o.id === (t==='female'?'c-fem':'c-male')));
+}
+
+function setLvl(n) { 
+    lvl = n; 
+    document.querySelectorAll('.btn-lvl').forEach((b,i)=>b.classList.toggle('active', i===n));
+}
+
+function irAInstrucciones() { 
+    state = 'INST';
+    document.getElementById('pantalla-menu').style.display='none'; 
+    document.getElementById('pantalla-inst').style.display='flex'; 
+}
+
+function comenzarJuego() {
+    state = 'PLAY';
+    document.getElementById('pantalla-inst').style.display='none';
+    document.getElementById('hud').style.display='flex';
+    gameVid.style.display='block'; gameVid.play();
+    
+    cv.width = window.innerWidth; cv.height = window.innerHeight;
+    py = cv.height - 180;
+    
+    hp = 3; solved = 0; dist = 0; fr = 0; speed = 8;
+    enemies = []; items = [];
+    pool = banco.filter(q => q.l === lvl).sort(() => Math.random() - 0.5);
+    
+    gameActive = true;
+    requestAnimationFrame(loop);
+}
+
+function loop() {
+    if(!gameActive || state !== 'PLAY') return;
+    
+    const ground = cv.height - 100;
+    ctx.clearRect(0,0,cv.width,cv.height);
+    
+    // Suelo
+    ctx.strokeStyle = "#00ff88"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(0, ground); ctx.lineTo(cv.width, ground); ctx.stroke();
+
+    // Gravedad
+    pdy += 0.8; py += pdy;
+    if(py > ground - 110) { py = ground - 110; pdy = 0; }
+
+    // DISTANCIA Y AUMENTO DE VELOCIDAD
+    dist++;
+    if(dist > 0 && dist % 500 === 0) {
+        speed += 2.5; // El aumento ahora es mucho más drástico y rápido
+        // Efecto visual rápido de aceleración en el HUD
+        document.getElementById('dist').style.color = '#fff';
+        setTimeout(() => document.getElementById('dist').style.color = '#00ff88', 500);
+    }
+
+    // ANIMACIÓN (Toggle cada 8 frames)
+    let isWalkingFrame = Math.floor(fr / 8) % 2 === 0;
+
+    // Dibujar Jugador Pixel Art (Animado)
+    ctx.imageSmoothingEnabled = false; 
+    let pImg;
+    if(charType === 'female') {
+        pImg = (pdy === 0) ? (isWalkingFrame ? spr.fem1 : spr.fem2) : spr.fem1;
+    } else {
+        pImg = (pdy === 0) ? (isWalkingFrame ? spr.male1 : spr.male2) : spr.male1;
+    }
+    ctx.drawImage(pImg, 100, py, 70, 100);
+
+    // Generar y Mover Zombies (Animados)
+    if(fr % Math.max(60, 110 - (speed*2)) === 0) enemies.push({x: cv.width, y: ground - 100});
+    enemies.forEach((z, i) => {
+        z.x -= speed;
+        let zImg = isWalkingFrame ? spr.zombie1 : spr.zombie2;
+        ctx.drawImage(zImg, z.x, z.y, 65, 95);
+        
+        // Colisión con Zombie
+        if(z.x < 150 && z.x > 80 && py > ground - 140) {
+            enemies.splice(i, 1); lanzarQuiz();
+        }
+        if(z.x < -100) enemies.splice(i, 1);
+    });
+
+    // Generar y Mover Matraces
+    if(fr % Math.max(90, 160 - speed) === 0) items.push({x: cv.width, y: ground - 180 - Math.random()*80});
+    items.forEach((m, i) => {
+        m.x -= speed;
+        ctx.drawImage(spr.flask, m.x, m.y, 35, 50);
+        
+        // Colisión con Matraz
+        if(m.x < 160 && m.x > 80 && py < m.y + 40 && py + 100 > m.y) {
+            items.splice(i, 1); solved++;
+            document.getElementById('muestras').innerText = `MUESTRAS: ${solved}/15`;
+            if(solved >= 15) ganar();
+        }
+        if(m.x < -100) items.splice(i, 1);
+    });
+
+    document.getElementById('dist').innerText = `DISTANCIA: ${dist}m`;
+    fr++; requestAnimationFrame(loop);
+}
+
+function lanzarQuiz() {
+    state = 'QUIZ';
+    gameVid.pause();
+    
+    if(pool.length === 0) pool = banco.filter(q=>q.l===lvl).sort(()=>Math.random()-0.5);
+    const qData = pool.pop();
+    
+    document.getElementById('pregunta').innerText = qData.q;
+    const rb = document.getElementById('respuestas'); rb.innerHTML = '';
+    document.getElementById('quiz-box').style.display = 'block';
+    
+    let time = 10;
+    document.getElementById('t-fill').style.width = '100%';
+    timer = setInterval(() => {
+        time--;
+        document.getElementById('t-fill').style.width = (time*10)+'%';
+        if(time <= 0) { clearInterval(timer); cerrarQuiz(false); }
+    }, 1000);
+
+    qData.a.forEach((t, i) => {
+        let btn = document.createElement('button');
+        btn.className = 'ans-btn'; btn.innerText = t;
+        btn.onclick = () => { clearInterval(timer); cerrarQuiz(i === qData.c); };
+        rb.appendChild(btn);
+    });
+}
+
+function cerrarQuiz(correcto) {
+    document.getElementById('quiz-box').style.display = 'none';
+    if(!correcto) {
+        hp--;
+        document.getElementById('vidas').innerText = "🧠".repeat(hp);
+        if(hp <= 0) {
+            document.getElementById('screamer').style.display = 'flex';
+            setTimeout(() => location.reload(), 2000); return;
+        }
+    }
+    state = 'PLAY'; gameVid.play(); requestAnimationFrame(loop);
+}
+
+function ganar() {
+    gameActive = false; state = 'WIN';
+    document.getElementById('victory').style.display = 'flex';
+}
+
+window.addEventListener('keydown', (e) => {
+    if((e.code === 'Space' || e.code === 'ArrowUp') && pdy === 0 && state === 'PLAY') { pdy = -18; }
+});
+</script>
+</body>
+</html>
